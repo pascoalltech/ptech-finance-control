@@ -84,7 +84,12 @@ class Repository(private val db: AppDatabase, val settings: SettingsStore) {
 
     suspend fun salvarCategoria(antiga: Categoria, nova: Categoria) {
         catDao.atualizar(nova)
-        if (antiga.nome != nova.nome) lancDao.renomearCategoria(antiga.nome, nova.nome, nova.tipo)
+        if (antiga.nome != nova.nome) {
+            lancDao.renomearCategoria(antiga.nome, nova.nome, nova.tipo)
+            if (nova.tipo == TipoLanc.DESPESA && antiga.nome in settings.atual().essenciaisAtuais) {
+                settings.alterar { it.copy(essenciais = it.essenciaisAtuais - antiga.nome + nova.nome) }
+            }
+        }
     }
 
     suspend fun apagarCategoria(c: Categoria) = catDao.apagar(c)

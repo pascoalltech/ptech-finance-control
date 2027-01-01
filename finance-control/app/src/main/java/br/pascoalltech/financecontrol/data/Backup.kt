@@ -60,7 +60,8 @@ object BackupJson {
             o.put("config", JSONObject().put("saldoInicial", c.saldoInicial).put("reserva", c.reserva).put("modoEconomia", c.modoEconomia)
                 .put("metaEconomia", c.metaEconomia).put("limiteSemanal", c.limiteSemanal).put("limiteDiario", c.limiteDiario).put("tema", c.tema)
                 .put("bloqueioMin", c.bloqueioMin).put("notifOrcamento", c.notifOrcamento).put("notifVencimentos", c.notifVencimentos)
-                .put("notifMetas", c.notifMetas).put("notifFechamento", c.notifFechamento).put("notifDiario", c.notifDiario).put("notifSemanal", c.notifSemanal))
+                .put("notifMetas", c.notifMetas).put("notifFechamento", c.notifFechamento).put("notifDiario", c.notifDiario).put("notifSemanal", c.notifSemanal)
+                .put("ferramentas", FerramentasJson.escrever(c)))
         }
         return o.toString(1)
     }
@@ -108,7 +109,7 @@ object BackupJson {
                     notifVencimentos = it.optBoolean("notifVencimentos", true), notifMetas = it.optBoolean("notifMetas", true),
                     notifFechamento = it.optBoolean("notifFechamento", true), notifDiario = it.optBoolean("notifDiario"), notifSemanal = it.optBoolean("notifSemanal"),
                     boasVindas = true,
-                )
+                ).let { c -> it.optJSONObject("ferramentas")?.let { f -> FerramentasJson.ler(c, f) } ?: c }
             },
         )
     }

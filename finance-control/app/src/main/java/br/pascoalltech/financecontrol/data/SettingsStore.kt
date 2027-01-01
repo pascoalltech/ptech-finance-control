@@ -9,9 +9,14 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import br.pascoalltech.financecontrol.domain.Desafio
+import br.pascoalltech.financecontrol.domain.Divida
+import br.pascoalltech.financecontrol.domain.Essenciais
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
 
@@ -36,8 +41,39 @@ data class Config(
     val notifDiario: Boolean = false,
     val notifSemanal: Boolean = false,
     val boasVindas: Boolean = false,
+    val ocultarValores: Boolean = false,
+    /** Categorias essenciais do 50-30-20 (null = padrão). */
+    val essenciais: Set<String>? = null,
+    val dividas: List<Divida> = emptyList(),
+    val extraDividas: Long = 0,
+    val desafio: Desafio? = null,
 ) {
     val temPin: Boolean get() = pinHash.isNotEmpty()
+    val essenciaisAtuais: Set<String> get() = essenciais ?: Essenciais.PADRAO
+}
+
+/** Dados das ferramentas dentro das configurações. Usado também no backup; campos ausentes ficam no padrão. */
+object FerramentasJson {
+    fun escrever(c: Config): JSONObject = JSONObject().put("ocultarValores", c.ocultarValores).put("extraDividas", c.extraDividas).also { o ->
+        c.essenciais?.let { o.put("essenciais", JSONArray(it.sorted())) }
+        o.put("dividas", JSONArray().also { a ->
+            c.dividas.forEach { a.put(JSONObject().put("nome", it.nome).put("saldo", it.saldo).put("jurosMes", it.jurosMes).put("parcela", it.parcela)) }
+        })
+        c.desafio?.let { o.put("desafio", JSONObject().put("inicio", it.inicio).put("passo", it.passo).put("feitas", JSONArray(it.feitas.sorted()))) }
+    }
+
+    fun ler(c: Config, o: JSONObject): Config = c.copy(
+        ocultarValores = o.optBoolean("ocultarValores"),
+        extraDividas = o.optLong("extraDividas"),
+        essenciais = o.optJSONArray("essenciais")?.let { a -> List(a.length()) { a.getString(it) }.toSet() },
+        dividas = o.optJSONArray("dividas")?.let { a ->
+            List(a.length()) { a.getJSONObject(it) }.map { Divida(it.getString("nome"), it.getLong("saldo"), it.optDouble("jurosMes", 0.0), it.optLong("parcela")) }
+        } ?: emptyList(),
+        desafio = o.optJSONObject("desafio")?.let { d ->
+            val f = d.optJSONArray("feitas") ?: JSONArray()
+            Desafio(d.getLong("inicio"), d.getLong("passo"), List(f.length()) { f.getInt(it) }.toSet())
+        },
+    )
 }
 
 class SettingsStore(private val context: Context) {
@@ -60,6 +96,7 @@ class SettingsStore(private val context: Context) {
         val nDia = booleanPreferencesKey("n_diario")
         val nSem = booleanPreferencesKey("n_semanal")
         val boasVindas = booleanPreferencesKey("boas_vindas")
+        val ferramentas = stringPreferencesKey("ferramentas")
     }
 
     val config: Flow<Config> = context.dataStore.data.map { p ->
@@ -82,7 +119,7 @@ class SettingsStore(private val context: Context) {
             notifDiario = p[K.nDia] ?: false,
             notifSemanal = p[K.nSem] ?: false,
             boasVindas = p[K.boasVindas] ?: false,
-        )
+        ).let { c -> p[K.ferramentas]?.let { FerramentasJson.ler(c, JSONObject(it)) } ?: c }
     }
 
     suspend fun atual(): Config = config.first()
@@ -107,6 +144,7 @@ class SettingsStore(private val context: Context) {
             p[K.nDia] = c.notifDiario
             p[K.nSem] = c.notifSemanal
             p[K.boasVindas] = c.boasVindas
+            p[K.ferramentas] = FerramentasJson.escrever(c).toString()
         }
     }
 

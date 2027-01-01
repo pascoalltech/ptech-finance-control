@@ -6,6 +6,8 @@ import br.pascoalltech.financecontrol.data.BackupData
 import br.pascoalltech.financecontrol.data.BackupJson
 import br.pascoalltech.financecontrol.data.HistoricoInvest
 import br.pascoalltech.financecontrol.data.Lancamento
+import br.pascoalltech.financecontrol.domain.Desafio
+import br.pascoalltech.financecontrol.domain.Divida
 import br.pascoalltech.financecontrol.domain.StatusLanc
 import br.pascoalltech.financecontrol.domain.TipoLanc
 import br.pascoalltech.financecontrol.update.Atualizador
@@ -66,7 +68,7 @@ class AtualizacaoTest {
         r.adicionar(base.copy(descricao = "", observacao = "null"), 1, 1)
         r.salvarOrcamento(202701, 123456789012)
         r.invDao.inserirHistorico(HistoricoInvest(investimentoId = 1, data = 20001, valor = 0))
-        r.settings.alterar { it.copy(pinHash = "segredo-do-pin", pinSalt = "sal", saldoInicial = -5, tema = "claro") }
+        r.settings.alterar { it.copy(pinHash = "segredo-do-pin", pinSalt = "sal", saldoInicial = -5, tema = "claro", ocultarValores = true, essenciais = setOf("Lazer", "Saúde"), dividas = listOf(Divida("Cartão \"X\"", 123456, 12.5, 9900)), extraDividas = 777, desafio = Desafio(20000, 500, setOf(1, 3))) }
         r.backup()
     }
 
@@ -123,6 +125,14 @@ class AtualizacaoTest {
         val depois = app.repo.backup()
         fun limpa(b: BackupData) = b.copy(config = b.config!!.copy(pinHash = "", pinSalt = "", boasVindas = true))
         assertEquals(limpa(antes), limpa(depois))
+    }
+
+    @Test
+    fun `backup da versao 1_0_0 continua abrindo`() {
+        val b = BackupJson.importar("""{"app":"Ptech Finance Control","versao":1,"lancamentos":[],"config":{"saldoInicial":5000,"tema":"claro"}}""")
+        assertEquals(5000L, b.config!!.saldoInicial)
+        assertTrue(b.config!!.dividas.isEmpty())
+        assertNull(b.config!!.desafio)
     }
 
     @Test

@@ -59,6 +59,13 @@ import br.pascoalltech.financecontrol.ui.MainViewModel
 import br.pascoalltech.financecontrol.ui.screens.AtualizacoesScreen
 import br.pascoalltech.financecontrol.ui.screens.Calculadora
 import br.pascoalltech.financecontrol.ui.screens.ConfigScreen
+import br.pascoalltech.financecontrol.ui.screens.ComprarScreen
+import br.pascoalltech.financecontrol.ui.screens.ContasScreen
+import br.pascoalltech.financecontrol.ui.screens.DesafioScreen
+import br.pascoalltech.financecontrol.ui.screens.DividasScreen
+import br.pascoalltech.financecontrol.ui.screens.FixasScreen
+import br.pascoalltech.financecontrol.ui.screens.RaioXScreen
+import br.pascoalltech.financecontrol.ui.screens.ReservaScreen
 import br.pascoalltech.financecontrol.ui.screens.GastosScreen
 import br.pascoalltech.financecontrol.ui.screens.HomeScreen
 import br.pascoalltech.financecontrol.ui.screens.InvestDetalhe
@@ -201,14 +208,21 @@ private fun App(vm: MainViewModel, rotaInicial: String?) {
             NavHost(nav, startDestination = "inicio") {
                 composable("inicio") {
                     HomeScreen(
-                        snap,
+                        snap, vm,
                         onNovo = { t -> nav.navigate("lanc/${t.name}/0") },
                         onAporte = { if (snap.invs.isEmpty()) nav.navigate("invest_form/0") else nav.irPara("invest") },
-                        onConfig = { nav.navigate("config") },
                         onOrcamento = { abaGastos = 2; nav.irPara("gastos") },
-                        onDemo = { vm.carregarDemo() },
+                        onLancamento = { l -> nav.navigate("lanc/${l.tipo.name}/${l.id}") },
+                        ir = { r -> if (ABAS.any { it.rota == r }) nav.irPara(r) else nav.navigate(r) },
                     )
                 }
+                composable("contas") { ContasScreen(snap, vm, { l -> nav.navigate("lanc/${l.tipo.name}/${l.id}") }) { nav.popBackStack() } }
+                composable("comprar") { ComprarScreen(snap) { nav.popBackStack() } }
+                composable("raiox") { RaioXScreen(snap, vm) { nav.popBackStack() } }
+                composable("reserva") { ReservaScreen(snap, vm) { nav.popBackStack() } }
+                composable("dividas") { DividasScreen(snap, vm) { nav.popBackStack() } }
+                composable("desafio") { DesafioScreen(snap, vm) { nav.popBackStack() } }
+                composable("fixas") { FixasScreen(snap) { nav.popBackStack() } }
                 composable("gastos") {
                     GastosScreen(snap, vm, mes, { vm.mes.value = it }, abaGastos, { abaGastos = it }) { l -> nav.navigate("lanc/${l.tipo.name}/${l.id}") }
                 }

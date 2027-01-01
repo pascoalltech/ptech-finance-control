@@ -7,6 +7,8 @@ import android.os.Looper
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import br.pascoalltech.financecontrol.domain.Desafio
+import br.pascoalltech.financecontrol.domain.Divida
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -34,7 +36,15 @@ class TelasTest {
     fun telas() {
         val ctx = ApplicationProvider.getApplicationContext<FinanceApp>()
         val erros = StringBuilder()
-        for (rota in listOf("inicio", "gastos", "invest", "metas", "relatorios", "config", "atualizacoes", "calc", "lanc")) {
+        kotlinx.coroutines.runBlocking {
+            ctx.repo.settings.alterar {
+                it.copy(
+                    dividas = listOf(Divida("Cartão", 250000, 12.0, 40000), Divida("Loja", 60000, 3.0, 12000), Divida("Empréstimo", 800000, 2.5, 45000)),
+                    extraDividas = 20000, desafio = Desafio(java.time.LocalDate.now().minusWeeks(5).toEpochDay(), 500, setOf(1, 2, 3, 5)),
+                )
+            }
+        }
+        for (rota in listOf("inicio", "gastos", "invest", "metas", "relatorios", "config", "atualizacoes", "contas", "comprar", "raiox", "reserva", "dividas", "desafio", "fixas", "calc", "lanc")) {
             try {
                 val intent = Intent(ctx, MainActivity::class.java).putExtra("demo", true).putExtra("rota", rota)
                 ActivityScenario.launch<MainActivity>(intent).use { sc ->

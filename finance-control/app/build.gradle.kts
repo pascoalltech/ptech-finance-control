@@ -21,7 +21,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 2
-        versionName = "1.1.0"
+        versionName = "1.2.0"
         buildConfigField("String", "URL_VERSAO", "\"https://github.com/$repoDoApp/releases/latest/download/versao.json\"")
     }
 
