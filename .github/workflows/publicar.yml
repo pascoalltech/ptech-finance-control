@@ -1,0 +1,63 @@
+name: Publicar
+
+# Só publica o que está em main E tem aprovação do avaliador para este conteúdo exato.
+on:
+  push:
+    branches: [main]
+    paths: ["aprovacoes/*.json"]
+
+permissions:
+  contents: write
+
+concurrency: { group: publicar, cancel-in-progress: false }
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir a aprovação do avaliador
+        run: python3 scripts/conferir_aprovacao.py conferir
+      - name: Conferir que a versão é nova
+        run: |
+          set -euo pipefail
+          COD=$(python3 scripts/conferir_aprovacao.py hashes | jq -r .versionCode)
+          NOME=$(python3 scripts/conferir_aprovacao.py hashes | jq -r .versionName)
+          ULTIMO=$(gh release list --limit 200 --json tagName --jq '[.[].tagName | select(test("^v[0-9]+$")) | ltrimstr("v") | tonumber] | max // 0')
+          if [ "$COD" -le "$ULTIMO" ]; then echo "::error::versionCode $COD não é maior que $ULTIMO"; exit 1; fi
+          echo "COD=$COD" >> "$GITHUB_ENV"; echo "NOME=$NOME" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1" }
+      - name: Testar e compilar com a chave fixa
+        env:
+          CHAVE: ${{ secrets.FC_KEYSTORE_BASE64 }}
+          FC_KEYSTORE_SENHA: ${{ secrets.FC_KEYSTORE_SENHA }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CHAVE" ] || [ -z "$FC_KEYSTORE_SENHA" ]; then echo "::error::Faltam os segredos da chave de assinatura"; exit 1; fi
+          export FC_KEYSTORE="$RUNNER_TEMP/chave.p12"
+          printf %s "$CHAVE" | base64 -d > "$FC_KEYSTORE"
+          cd finance-control && gradle testDebugUnitTest assembleRelease --no-daemon --stacktrace
+          rm -f "$FC_KEYSTORE"
+      - name: Conferir a assinatura
+        run: |
+          set -euo pipefail
+          cp finance-control/app/build/outputs/apk/release/app-release.apk PtechFinanceControl.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          CERT=$("$BT/apksigner" verify --print-certs PtechFinanceControl.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          ESPERADO=$(tr -d '[:space:]' < finance-control/certificado.sha256)
+          if [ "$CERT" != "$ESPERADO" ]; then echo "::error::Assinatura diferente da esperada"; exit 1; fi
+      - name: Publicar
+        run: |
+          set -euo pipefail
+          SHA=$(sha256sum PtechFinanceControl.apk | cut -d' ' -f1)
+          jq --arg sha "$SHA" --argjson tam "$(stat -c %s PtechFinanceControl.apk)" \
+            --arg apk "https://github.com/$GITHUB_REPOSITORY/releases/download/v$COD/PtechFinanceControl.apk" \
+            '{versionCode, versionName, notas, apk: $apk, sha256: $sha, tamanho: $tam}' "aprovacoes/$COD.json" > versao.json
+          jq -r '.notas[] | "- " + .' versao.json > notas.md
+          gh release create "v$COD" PtechFinanceControl.apk versao.json --target "$GITHUB_SHA" --latest --title "Ptech Finance Control $NOME" --notes-file notas.md
