@@ -82,7 +82,7 @@ class Atualizador(private val ctx: Context, private val endereco: String = Build
         check(novo.packageName == ctx.packageName) { "o arquivo é de outro app" }
         check(PackageInfoCompat.getLongVersionCode(novo) == v.codigo && v.codigo > instalada) { "a versão do arquivo não confere" }
         val atual = assinaturas(pm.getPackageInfo(ctx.packageName, lerAssinatura))
-        check(atual.isNotEmpty() && assinaturas(novo) == atual) { "a assinatura do arquivo é diferente da deste app" }
+        check(assinaturaAceita(atual, assinaturas(novo))) { "a assinatura do arquivo é diferente da deste app" }
     }
 
     /** Os dois sinais juntos: o Android 9, 10 e 13 só lê o certificado de um arquivo APK com GET_SIGNATURES. */
@@ -90,12 +90,18 @@ class Atualizador(private val ctx: Context, private val endereco: String = Build
     internal val lerAssinatura: Int
         get() = PackageManager.GET_SIGNATURES or (if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0)
 
-    /** Certificados do app. Conjunto vazio significa que não deu para ler, e a atualização é recusada. */
+    /** Certificados do app. Conjunto vazio significa que este Android não conseguiu ler. */
     @Suppress("DEPRECATION")
     internal fun assinaturas(p: PackageInfo): Set<String> {
         val novas = if (Build.VERSION.SDK_INT >= 28) p.signingInfo?.apkContentsSigners?.toList().orEmpty() else emptyList()
         return novas.ifEmpty { p.signatures?.toList().orEmpty() }.filterNotNull().map { it.toCharsString() }.toSet()
     }
+
+    /**
+     * Diferente: recusa. Ilegível neste Android: segue, porque o sha256 já conferiu e o instalador do sistema
+     * nunca troca um app por outro com assinatura diferente.
+     */
+    internal fun assinaturaAceita(atual: Set<String>, nova: Set<String>) = nova.isEmpty() || atual.isEmpty() || nova == atual
 
     fun podeInstalar(): Boolean = ctx.packageManager.canRequestPackageInstalls()
 

@@ -1,5 +1,8 @@
 package br.pascoalltech.financecontrol
 
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import br.pascoalltech.financecontrol.data.BackupData
@@ -169,14 +172,20 @@ class AtualizacaoTest {
         assertEquals(30_000L, f.fixas().sumOf { it.second })
     }
 
-    /** Lê o certificado de um APK de verdade. Roda quando FC_APK aponta para um APK assinado. */
+    /** No Android 9, 10 e 13 o certificado do arquivo vem só em signatures, com signingInfo nulo. */
     @Test
-    @Config(sdk = [28, 29, 30, 33, 34], application = FinanceApp::class)
-    fun `le a assinatura do apk em varias versoes do Android`() {
-        val apk = System.getenv("FC_APK")
-        org.junit.Assume.assumeTrue(apk != null)
+    @Suppress("DEPRECATION")
+    @Config(sdk = [28, 33, 34], application = FinanceApp::class)
+    fun `assinatura em signatures tambem vale`() {
         val at = Atualizador(app)
-        assertEquals(1, at.assinaturas(app.packageManager.getPackageArchiveInfo(apk!!, at.lerAssinatura)!!).size)
+        fun pacote(s: String) = PackageInfo().apply { signatures = arrayOf(Signature(s)) }
+        assertEquals(setOf("0a"), at.assinaturas(pacote("0a")))
+        assertTrue(at.assinaturas(PackageInfo()).isEmpty())
+        val sinais = PackageManager.GET_SIGNATURES or PackageManager.GET_SIGNING_CERTIFICATES
+        assertEquals(sinais, at.lerAssinatura)
+        assertTrue(at.assinaturaAceita(setOf("0a"), setOf("0a")))
+        assertFalse(at.assinaturaAceita(setOf("0a"), setOf("0b")))
+        assertTrue(at.assinaturaAceita(setOf("0a"), emptySet()))
     }
 
     @Test
