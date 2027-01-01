@@ -391,7 +391,7 @@ private fun CampoRapido(snap: Snapshot, vm: MainViewModel) {
         if (r != null) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${if (r.tipo == TipoLanc.RECEITA) "+" else "−"} ${Money.format(r.valor)} · ${r.descricao}", style = MaterialTheme.typography.labelLarge, color = if (r.tipo == TipoLanc.RECEITA) fin.verde else MaterialTheme.colorScheme.onSurface)
-                Text("${r.categoria} · ${r.data.br()}" + if (igual) " · já existe um igual" else "", style = MaterialTheme.typography.labelMedium, color = if (igual) fin.ambar else fin.texto2)
+                Text("${if (r.tipo == TipoLanc.RECEITA) "Receita" else "Despesa"} · ${r.categoria} · ${r.data.br()}" + if (igual) " · já existe um igual" else "", style = MaterialTheme.typography.labelMedium, color = if (igual) fin.ambar else fin.texto2)
             }
             Button(onClick = {
                 vm.salvarLancamento(

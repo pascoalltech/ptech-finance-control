@@ -52,6 +52,23 @@ class FerramentasTest {
     }
 
     @Test
+    fun rapidoSeparaEntradaDeSaida() {
+        for ((t, v) in listOf("recebi pagamento 500" to 50_000L, "recebi pagamento do cliente R$ 1.500,00" to 150_000L, "pagamento recebido 500" to 50_000L,
+            "recebi 300 pra pagar a luz" to 30_000L, "me pagaram 100" to 10_000L, "reembolso 50" to 5_000L, "venda 50" to 5_000L, "salário 3000" to 300_000L)) {
+            assertEquals(t, TipoLanc.RECEITA to v, ler(t)!!.let { it.tipo to it.valor })
+        }
+        for (t in listOf("paguei 50 de luz", "gastei 20 no bar", "pagamento da luz 80", "comprei pão 10")) assertEquals(t, TipoLanc.DESPESA, ler(t)!!.tipo)
+        assertNull(ler("paguei 50 e recebi"))
+        assertNull(ler("recebi e paguei 50"))
+    }
+
+    @Test
+    fun rapidoNaoCortaValorPorExtenso() {
+        for (t in listOf("carro 2 mil e 500", "carro 2 mil 500", "carro 2 mil e quinhentos", "café 5 reais e 50", "x 5 conto e 50", "R$ 2 e 50 pão", "luz 80 mês que vem", "luz 80 mês passado", "bar 30 sexta")) assertNull(t, ler(t))
+        assertEquals(2_590L, ler("almoço do dia 25,90")!!.valor)
+    }
+
+    @Test
     fun valorAbsurdoNaoDerrubaOApp() {
         assertNull(Money.parse("9".repeat(60)))
         assertNull(Money.parse("99999999999999999"))

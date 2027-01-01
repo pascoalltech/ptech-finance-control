@@ -170,6 +170,8 @@ class AtualizacaoTest {
         )), hoje)
         assertEquals(300_000L, f.renda())
         assertEquals(30_000L, f.fixas().sumOf { it.second })
+        val troca = Fin(Snapshot(lancs = listOf(l(TipoLanc.DESPESA, "Internet", 10_000, hoje.minusDays(30), "velha"), l(TipoLanc.DESPESA, "Internet", 12_000, hoje.plusDays(1), "nova"))), hoje)
+        assertEquals(12_000L, troca.fixas().sumOf { it.second })
     }
 
     /** No Android 9, 10 e 13 o certificado do arquivo vem só em signatures, com signingInfo nulo. */

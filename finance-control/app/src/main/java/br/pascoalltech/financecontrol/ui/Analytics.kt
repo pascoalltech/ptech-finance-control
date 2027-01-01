@@ -202,7 +202,11 @@ class Fin(val s: Snapshot, val hoje: LocalDate = LocalDate.now()) {
         s.lancs.filter {
             it.tipo == TipoLanc.DESPESA && it.totalParcelas == 0 && (it.recorrencia != Recorrencia.UNICA || it.categoria == "Assinaturas") &&
                 it.dia.isAfter(hoje.minusDays(45)) && !it.dia.isAfter(hoje.plusDays(45))
-        }.groupBy { it.grupo ?: it.descricao.trim().lowercase() }.map { (_, l) ->
+        }.groupBy { it.grupo ?: it.descricao.trim().lowercase() }.values.let { series ->
+            // Série encerrada e recriada com outro valor: vale só a que continua.
+            val ativas = series.filter { l -> l.any { !it.dia.isBefore(hoje) } }.map { it.first().descricao.trim().lowercase() }.toSet()
+            series.filter { l -> l.any { !it.dia.isBefore(hoje) } || l.first().descricao.trim().lowercase() !in ativas }
+        }.map { l ->
             val u = l.minBy { kotlin.math.abs(it.data - hoje.toEpochDay()) }
             u to if (u.recorrencia == Recorrencia.SEMANAL) u.valor * 52 / 12 else u.valor
         }.sortedByDescending { it.second }

@@ -114,10 +114,14 @@ data class Rapido(val tipo: TipoLanc, val descricao: String, val valor: Long, va
  */
 object LancamentoRapido {
     private val NUMERO = Regex("""(r\$\s*)?(?<![\w.,])(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![.,]?\d)(\s*mil\b)?(\s*(?:reais|real|contos?)\b)?(?!\w)""", RegexOption.IGNORE_CASE)
-    private val DATA = Regex("""\b(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b|\bdia\s+(\d{1,2})\b""", RegexOption.IGNORE_CASE)
-    private val NAO_SEI = Regex("""\d\s*x\b|\bparcel|\bvezes\b|centavo|\bmilh|\d\s+\d{3}(?!\d)|amanha|\d/\d""")
-    private val SAIDA = Regex("""\b(paguei|gastei|comprei|pagar|pagamento)\b""")
-    private val ENTRADA = Regex("""\b(recebi|receb\w*|ganhei|salario|vendi|entrou)\b""")
+    private val DATA = Regex("""\b(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b|\bdia\s+(\d{1,2})\b(?![.,]\d)""", RegexOption.IGNORE_CASE)
+    private val NAO_SEI = Regex("""\d\s*x\b|\bparcel|\bvezes\b|centavo|\bmilh|\d\s+\d{3}(?!\d)|amanha|\d/\d|\bmes que vem\b|passad[oa]\b|\bproxim|\b(segunda|terca|quarta|quinta|sexta|sabado|domingo)\b""")
+    private val SAIDA = Regex("""\b(paguei|gastei|comprei)\b""")
+    private val SALARIO = Regex("""\bsalario\b""")
+
+    /** Número ou "e ..." logo depois do valor: "2 mil e 500", "5 reais e 50". */
+    private val RESTO = Regex("""^\s*(e\s|\d)""", RegexOption.IGNORE_CASE)
+    private val ENTRADA = Regex("""\b(receb\w*|ganhei|vendi|vendas?|entrou|reembolso|me pagaram|me pagou)\b""")
     private val SOLTAS = setOf("gastei", "paguei", "comprei", "recebi", "ganhei", "entrou", "no", "na", "de", "do", "da", "em", "com", "hoje", "ontem", "anteontem", "um", "uma", "o", "a")
     private val PALAVRAS = listOf(
         "Alimentação" to listOf("mercado", "supermercado", "ifood", "lanche", "almoco", "jantar", "restaurante", "padaria", "pizza", "cafe", "acougue", "feira", "hamburguer", "comida", "acai"),
@@ -150,10 +154,14 @@ object LancamentoRapido {
             comCentavos.isNotEmpty() -> comCentavos.singleOrNull()
             else -> achados.singleOrNull()
         } ?: return null
+        if (RESTO.containsMatchIn(semData.substring(num.range.last + 1))) return null
         val lido = Money.parse(num.groupValues[2]) ?: return null
         val valor = if (num.groupValues[3].isNotBlank()) lido * 1000 else lido
         if (valor <= 0 || valor > 1_000_000_000_00L) return null
-        val tipo = if (!SAIDA.containsMatchIn(norm) && ENTRADA.containsMatchIn(norm)) TipoLanc.RECEITA else TipoLanc.DESPESA
+        val saiu = SAIDA.containsMatchIn(norm)
+        val entrou = ENTRADA.containsMatchIn(norm)
+        if (saiu && entrou) return null
+        val tipo = if (entrou || (!saiu && SALARIO.containsMatchIn(norm))) TipoLanc.RECEITA else TipoLanc.DESPESA
         val data = when {
             d != null -> dataDita(d, hoje) ?: return null
             Regex("\\banteontem\\b").containsMatchIn(norm) -> hoje.minusDays(2)
