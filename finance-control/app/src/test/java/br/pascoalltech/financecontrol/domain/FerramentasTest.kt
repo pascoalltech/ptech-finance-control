@@ -21,9 +21,47 @@ class FerramentasTest {
         assertEquals(Rapido(TipoLanc.DESPESA, "Uber", 2300, hoje.minusDays(1), "Transporte"), ler("uber 23 ontem"))
         assertEquals(Rapido(TipoLanc.DESPESA, "Aluguel", 123456, hoje, "Moradia"), ler("paguei aluguel R$ 1.234,56"))
         assertEquals(Rapido(TipoLanc.RECEITA, "Freela", 20000, hoje, "Renda extra"), ler("recebi 200 de freela"))
-        assertEquals(Rapido(TipoLanc.DESPESA, "2 pizzas", 8000, hoje.minusDays(2), "Outros"), ler("2 pizzas 80 anteontem"))
+        assertEquals(Rapido(TipoLanc.DESPESA, "2 pizzas", 8000, hoje.minusDays(2), "Outros"), ler("2 pizzas R$ 80 anteontem"))
         assertEquals(1050L, ler("café 10.50")!!.valor)
         assertEquals("Despesa", ler("30")!!.descricao)
+    }
+
+    @Test
+    fun rapidoNaoConfundePrecoComApp99() {
+        val c = mapOf(TipoLanc.DESPESA to listOf("Transporte", "Compras", "Saúde", "Assinaturas", "Lazer", "Outros"))
+        fun cat(t: String) = LancamentoRapido.ler(t, hoje, c)!!.categoria
+        assertEquals("Compras", cat("roupa 59,99"))
+        assertEquals("Assinaturas", cat("netflix 39,99"))
+        assertEquals("Saúde", cat("remédio 15,99"))
+        assertEquals("Lazer", cat("cinema 99"))
+        assertEquals("Transporte", cat("99 pop 18,50"))
+    }
+
+    @Test
+    fun rapidoPreferePararAErrarOValor() {
+        for (t in listOf("tv 1200 em 10x", "tv 10 x 120", "mercado 50 2 pizzas", "mercado 1 234,56", "cafe 5 reais e 50 centavos", "aluguel 1200 dia 25", "aluguel 1200 12/01", "casa 1 milhão",
+            "boleto 34191790010104351004791020150008291070026000", "x 92233720368547758", "x 99999999999999999", "luz 80 amanhã", "x 10 31/02", "a 1,50 b 2,50")) assertNull(t, ler(t))
+        assertEquals(120_000L to LocalDate.of(2027, 1, 5), ler("aluguel 1200 dia 5")!!.let { it.valor to it.data })
+        assertEquals(LocalDate.of(2026, 12, 28), ler("aluguel 1200 28/12")!!.data)
+        assertEquals(200_000L, ler("carro 2 mil")!!.valor)
+        assertEquals(150_000L, ler("carro 1,5 mil reais")!!.valor)
+        assertEquals(5_000L, ler("lanche 50reais")!!.valor)
+        assertEquals(120_000L, ler("iphone15 1200")!!.valor)
+        assertEquals(TipoLanc.DESPESA, ler("paguei salario da faxineira 200")!!.tipo)
+        assertEquals(TipoLanc.RECEITA, ler("salário 3000")!!.tipo)
+    }
+
+    @Test
+    fun valorAbsurdoNaoDerrubaOApp() {
+        assertNull(Money.parse("9".repeat(60)))
+        assertNull(Money.parse("99999999999999999"))
+        assertEquals(1_000_000_000_000L, Money.parse("10000000000"))
+    }
+
+    @Test
+    fun corteNaoParteEmoji() {
+        assertEquals("a", "a🍧".cortar(2))
+        assertEquals("a🍧", "a🍧b".cortar(3))
     }
 
     @Test

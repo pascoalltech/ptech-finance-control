@@ -12,6 +12,7 @@ import br.pascoalltech.financecontrol.data.Meta
 import br.pascoalltech.financecontrol.data.Aporte
 import br.pascoalltech.financecontrol.data.SettingsStore
 import br.pascoalltech.financecontrol.domain.TipoLanc
+import br.pascoalltech.financecontrol.update.CopiaAutomatica
 import br.pascoalltech.financecontrol.work.Alertas
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,7 +124,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // Dados
     fun carregarDemo() = rodar("Dados demonstrativos carregados") { repo.carregarDemo() }
     fun removerDemo() = rodar("Dados demonstrativos removidos") { repo.removerDemo() }
-    fun apagarTudo() = rodar("Todos os dados foram apagados") { repo.apagarTudo() }
+    fun apagarTudo() = rodar("Todos os dados foram apagados") {
+        repo.apagarTudo()
+        CopiaAutomatica(CopiaAutomatica.pastaDe(getApplication())).apagarTodas()
+    }
     suspend fun backup() = repo.backup()
     fun restaurar(b: br.pascoalltech.financecontrol.data.BackupData) = rodar("Backup restaurado") { repo.restaurar(b) }
 }

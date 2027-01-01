@@ -78,6 +78,7 @@ import br.pascoalltech.financecontrol.domain.LancamentoRapido
 import br.pascoalltech.financecontrol.domain.Money
 import br.pascoalltech.financecontrol.domain.StatusLanc
 import br.pascoalltech.financecontrol.domain.TipoLanc
+import br.pascoalltech.financecontrol.domain.cortar
 import br.pascoalltech.financecontrol.ui.Dica
 import br.pascoalltech.financecontrol.ui.Fin
 import br.pascoalltech.financecontrol.ui.MainViewModel
@@ -382,11 +383,11 @@ private fun CampoRapido(snap: Snapshot, vm: MainViewModel) {
     val igual = r != null && snap.lancs.any { it.tipo == r.tipo && it.valor == r.valor && it.data == r.data.toEpochDay() && it.descricao.equals(r.descricao, true) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(fin.card).padding(14.dp)) {
         OutlinedTextField(
-            value = texto, onValueChange = { texto = it.take(120) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+            value = texto, onValueChange = { texto = it.cortar(120) }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
             label = { Text("Lançamento rápido: escreva \"mercado 45,90\"") }, placeholder = { Text("mercado 45,90 ontem") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { foco.clearFocus() }),
         )
-        if (texto.isNotBlank() && r == null) Text("Escreva também o valor. Ex.: uber 23", style = MaterialTheme.typography.labelMedium, color = fin.texto2, modifier = Modifier.padding(top = 8.dp))
+        if (texto.isNotBlank() && r == null) Text("Escreva só um valor. Ex.: uber 23 ontem. Para parcelas ou contas futuras, use o botão Despesa.", style = MaterialTheme.typography.labelMedium, color = fin.texto2, modifier = Modifier.padding(top = 8.dp))
         if (r != null) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${if (r.tipo == TipoLanc.RECEITA) "+" else "−"} ${Money.format(r.valor)} · ${r.descricao}", style = MaterialTheme.typography.labelLarge, color = if (r.tipo == TipoLanc.RECEITA) fin.verde else MaterialTheme.colorScheme.onSurface)

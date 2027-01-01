@@ -78,20 +78,23 @@ class Atualizador(private val ctx: Context, private val endereco: String = Build
 
     private fun conferirPacote(v: Versao, arq: File) {
         val pm = ctx.packageManager
-        val novo = pm.getPackageArchiveInfo(arq.path, sinalAssinatura()) ?: error("o arquivo não é um app válido")
+        val novo = pm.getPackageArchiveInfo(arq.path, lerAssinatura) ?: error("o arquivo não é um app válido")
         check(novo.packageName == ctx.packageName) { "o arquivo é de outro app" }
         check(PackageInfoCompat.getLongVersionCode(novo) == v.codigo && v.codigo > instalada) { "a versão do arquivo não confere" }
-        val atual = assinaturas(pm.getPackageInfo(ctx.packageName, sinalAssinatura()))
+        val atual = assinaturas(pm.getPackageInfo(ctx.packageName, lerAssinatura))
         check(atual.isNotEmpty() && assinaturas(novo) == atual) { "a assinatura do arquivo é diferente da deste app" }
     }
 
+    /** Os dois sinais juntos: o Android 9, 10 e 13 só lê o certificado de um arquivo APK com GET_SIGNATURES. */
     @Suppress("DEPRECATION")
-    private fun sinalAssinatura() = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+    internal val lerAssinatura: Int
+        get() = PackageManager.GET_SIGNATURES or (if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0)
 
+    /** Certificados do app. Conjunto vazio significa que não deu para ler, e a atualização é recusada. */
     @Suppress("DEPRECATION")
-    private fun assinaturas(p: PackageInfo): Set<String> {
-        val s = if (Build.VERSION.SDK_INT >= 28) p.signingInfo?.apkContentsSigners else p.signatures
-        return s.orEmpty().map { it.toCharsString() }.toSet()
+    internal fun assinaturas(p: PackageInfo): Set<String> {
+        val novas = if (Build.VERSION.SDK_INT >= 28) p.signingInfo?.apkContentsSigners?.toList().orEmpty() else emptyList()
+        return novas.ifEmpty { p.signatures?.toList().orEmpty() }.filterNotNull().map { it.toCharsString() }.toSet()
     }
 
     fun podeInstalar(): Boolean = ctx.packageManager.canRequestPackageInstalls()

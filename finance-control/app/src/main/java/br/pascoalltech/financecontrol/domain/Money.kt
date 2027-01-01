@@ -10,6 +10,9 @@ import kotlin.math.abs
 object Money {
     val BR: Locale = Locale("pt", "BR")
 
+    /** Acima disso é engano de digitação (R$ 10 bilhões). */
+    private val MAXIMO = BigDecimal("10000000000")
+
     fun format(cents: Long): String {
         val nf = NumberFormat.getCurrencyInstance(BR)
         return nf.format(BigDecimal.valueOf(cents, 2)).replace('\u00A0', ' ')
@@ -40,7 +43,7 @@ object Money {
         }
         return try {
             val v = BigDecimal(s)
-            if (v.signum() < 0) null else toCents(v)
+            if (v.signum() < 0 || v > MAXIMO) null else toCents(v)
         } catch (e: NumberFormatException) {
             null
         }

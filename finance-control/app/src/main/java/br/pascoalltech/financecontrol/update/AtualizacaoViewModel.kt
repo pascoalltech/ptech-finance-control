@@ -26,7 +26,7 @@ sealed interface Etapa {
 class AtualizacaoViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = (app as FinanceApp).repo
     private val prefs = app.getSharedPreferences("atualizacao", Context.MODE_PRIVATE)
-    private val copias = CopiaAutomatica(File(app.filesDir, "copias"))
+    private val copias = CopiaAutomatica(CopiaAutomatica.pastaDe(app))
     val atualizador = Atualizador(app)
 
     private val _etapa = MutableStateFlow<Etapa>(Etapa.Parado)
@@ -97,6 +97,10 @@ class AtualizacaoViewModel(app: Application) : AndroidViewModel(app) {
                 _etapa.value = Etapa.Falha("Não foi possível abrir a instalação.", p.v)
             }
         }
+    }
+
+    fun recarregarCopias() {
+        _ultimaCopia.value = copias.listar().firstOrNull()
     }
 
     suspend fun lerCopia(f: File) = withContext(Dispatchers.IO) { copias.ler(f) }

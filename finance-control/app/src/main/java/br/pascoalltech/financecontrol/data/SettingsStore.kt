@@ -99,7 +99,9 @@ class SettingsStore(private val context: Context) {
         val ferramentas = stringPreferencesKey("ferramentas")
     }
 
-    val config: Flow<Config> = context.dataStore.data.map { p ->
+    val config: Flow<Config> = context.dataStore.data.map { ler(it) }
+
+    private fun ler(p: Preferences): Config =
         Config(
             saldoInicial = p[K.saldoInicial] ?: 0,
             reserva = p[K.reserva] ?: 0,
@@ -120,12 +122,15 @@ class SettingsStore(private val context: Context) {
             notifSemanal = p[K.nSem] ?: false,
             boasVindas = p[K.boasVindas] ?: false,
         ).let { c -> p[K.ferramentas]?.let { FerramentasJson.ler(c, JSONObject(it)) } ?: c }
-    }
 
     suspend fun atual(): Config = config.first()
 
-    suspend fun salvar(c: Config) {
+    suspend fun salvar(c: Config) = alterar { c }
+
+    /** Lê e grava na mesma transação: toques rápidos não se sobrescrevem. */
+    suspend fun alterar(f: (Config) -> Config) {
         context.dataStore.edit { p ->
+            val c = f(ler(p))
             p[K.saldoInicial] = c.saldoInicial
             p[K.reserva] = c.reserva
             p[K.modoEconomia] = c.modoEconomia
@@ -147,8 +152,6 @@ class SettingsStore(private val context: Context) {
             p[K.ferramentas] = FerramentasJson.escrever(c).toString()
         }
     }
-
-    suspend fun alterar(f: (Config) -> Config) = salvar(f(atual()))
 
     /** Marcadores para não repetir notificações (ex.: "orc_202612" = 85). */
     suspend fun marcador(chave: String): Int = context.dataStore.data.first()[intPreferencesKey("mk_$chave")] ?: 0

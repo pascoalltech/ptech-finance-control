@@ -13,6 +13,11 @@ import br.pascoalltech.financecontrol.domain.TipoLanc
 import br.pascoalltech.financecontrol.update.Atualizador
 import br.pascoalltech.financecontrol.update.CopiaAutomatica
 import br.pascoalltech.financecontrol.update.Versao
+import br.pascoalltech.financecontrol.domain.Recorrencia
+import br.pascoalltech.financecontrol.ui.Fin
+import br.pascoalltech.financecontrol.ui.Snapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -133,6 +138,45 @@ class AtualizacaoTest {
         assertEquals(5000L, b.config!!.saldoInicial)
         assertTrue(b.config!!.dividas.isEmpty())
         assertNull(b.config!!.desafio)
+    }
+
+    @Test
+    fun `alteracoes simultaneas nao se perdem`() = runBlocking {
+        val cfg = app.repo.settings
+        cfg.alterar { it.copy(desafio = Desafio(20000, 100)) }
+        (1..20).map { n -> launch(Dispatchers.IO) { cfg.alterar { c -> c.copy(desafio = c.desafio!!.copy(feitas = c.desafio!!.feitas + n)) } } }.forEach { it.join() }
+        assertEquals((1..20).toSet(), cfg.atual().desafio!!.feitas)
+    }
+
+    @Test
+    fun `apagar copias nao deixa dados para tras`() = runBlocking {
+        val c = CopiaAutomatica(CopiaAutomatica.pastaDe(app))
+        c.gravar(dados(), 1)
+        c.apagarTodas()
+        assertTrue(c.listar().isEmpty())
+    }
+
+    @Test
+    fun `renda parcial usa a media e fixas iguais somam`() {
+        val hoje = java.time.LocalDate.of(2027, 1, 10)
+        fun l(t: TipoLanc, d: String, v: Long, dia: java.time.LocalDate, g: String? = null) =
+            Lancamento(tipo = t, descricao = d, valor = v, data = dia.toEpochDay(), categoria = "X", status = StatusLanc.REALIZADO, grupo = g, recorrencia = if (g != null) Recorrencia.MENSAL else Recorrencia.UNICA)
+        val f = Fin(Snapshot(lancs = listOf(
+            l(TipoLanc.RECEITA, "Salário", 300_000, hoje.minusMonths(1)), l(TipoLanc.RECEITA, "Bico", 5_000, hoje),
+            l(TipoLanc.DESPESA, "Seguro", 10_000, hoje, "a"), l(TipoLanc.DESPESA, "Seguro", 20_000, hoje, "b"), l(TipoLanc.DESPESA, "Seguro", 20_000, hoje.minusMonths(1), "b"),
+        )), hoje)
+        assertEquals(300_000L, f.renda())
+        assertEquals(30_000L, f.fixas().sumOf { it.second })
+    }
+
+    /** Lê o certificado de um APK de verdade. Roda quando FC_APK aponta para um APK assinado. */
+    @Test
+    @Config(sdk = [28, 29, 30, 33, 34], application = FinanceApp::class)
+    fun `le a assinatura do apk em varias versoes do Android`() {
+        val apk = System.getenv("FC_APK")
+        org.junit.Assume.assumeTrue(apk != null)
+        val at = Atualizador(app)
+        assertEquals(1, at.assinaturas(app.packageManager.getPackageArchiveInfo(apk!!, at.lerAssinatura)!!).size)
     }
 
     @Test

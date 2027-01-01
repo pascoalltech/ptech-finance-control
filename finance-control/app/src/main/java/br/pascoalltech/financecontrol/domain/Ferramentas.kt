@@ -108,9 +108,15 @@ object CompraCalc {
 
 data class Rapido(val tipo: TipoLanc, val descricao: String, val valor: Long, val data: LocalDate, val categoria: String)
 
-/** Entende frases curtas como "mercado 45,90", "uber 23 ontem" e "recebi 200 freela". */
+/**
+ * Entende frases curtas como "mercado 45,90", "uber 23 ontem" e "recebi 200 freela".
+ * Na dúvida sobre o valor, ou se for parcela ou data futura, devolve null: melhor não lançar do que lançar errado.
+ */
 object LancamentoRapido {
-    private val NUMERO = Regex("""(r\$\s*)?(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![\d.,]*\d)(\s*(?:reais|real|conto|contos)\b)?""", RegexOption.IGNORE_CASE)
+    private val NUMERO = Regex("""(r\$\s*)?(?<![\w.,])(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![.,]?\d)(\s*mil\b)?(\s*(?:reais|real|contos?)\b)?(?!\w)""", RegexOption.IGNORE_CASE)
+    private val DATA = Regex("""\b(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d{2}))?\b|\bdia\s+(\d{1,2})\b""", RegexOption.IGNORE_CASE)
+    private val NAO_SEI = Regex("""\d\s*x\b|\bparcel|\bvezes\b|centavo|\bmilh|\d\s+\d{3}(?!\d)|amanha|\d/\d""")
+    private val SAIDA = Regex("""\b(paguei|gastei|comprei|pagar|pagamento)\b""")
     private val ENTRADA = Regex("""\b(recebi|receb\w*|ganhei|salario|vendi|entrou)\b""")
     private val SOLTAS = setOf("gastei", "paguei", "comprei", "recebi", "ganhei", "entrou", "no", "na", "de", "do", "da", "em", "com", "hoje", "ontem", "anteontem", "um", "uma", "o", "a")
     private val PALAVRAS = listOf(
@@ -132,30 +138,55 @@ object LancamentoRapido {
 
     /** categorias: nomes existentes por tipo. anteriores: descrição simplificada -> categoria já usada. */
     fun ler(texto: String, hoje: LocalDate, categorias: Map<TipoLanc, List<String>>, anteriores: Map<Pair<TipoLanc, String>, String> = emptyMap()): Rapido? {
-        val achados = NUMERO.findAll(texto).toList()
-        val num = achados.firstOrNull { it.groupValues[1].isNotBlank() || it.groupValues[3].isNotBlank() }
-            ?: achados.lastOrNull { ',' in it.groupValues[2] || '.' in it.groupValues[2] } ?: achados.lastOrNull() ?: return null
-        val valor = Money.parse(num.groupValues[2]) ?: return null
-        if (valor <= 0) return null
-        val norm = simples(texto)
-        val tipo = if (ENTRADA.containsMatchIn(norm)) TipoLanc.RECEITA else TipoLanc.DESPESA
+        val d = DATA.find(texto)
+        val semData = if (d == null) texto else texto.removeRange(d.range)
+        val norm = simples(semData)
+        if (NAO_SEI.containsMatchIn(norm)) return null
+        val achados = NUMERO.findAll(semData).toList()
+        val marcados = achados.filter { m -> listOf(1, 3, 4).any { m.groupValues[it].isNotBlank() } }
+        val comCentavos = achados.filter { ',' in it.groupValues[2] || Regex("\\.\\d{1,2}$").containsMatchIn(it.groupValues[2]) }
+        val num = when {
+            marcados.isNotEmpty() -> marcados.singleOrNull()
+            comCentavos.isNotEmpty() -> comCentavos.singleOrNull()
+            else -> achados.singleOrNull()
+        } ?: return null
+        val lido = Money.parse(num.groupValues[2]) ?: return null
+        val valor = if (num.groupValues[3].isNotBlank()) lido * 1000 else lido
+        if (valor <= 0 || valor > 1_000_000_000_00L) return null
+        val tipo = if (!SAIDA.containsMatchIn(norm) && ENTRADA.containsMatchIn(norm)) TipoLanc.RECEITA else TipoLanc.DESPESA
         val data = when {
+            d != null -> dataDita(d, hoje) ?: return null
             Regex("\\banteontem\\b").containsMatchIn(norm) -> hoje.minusDays(2)
             Regex("\\bontem\\b").containsMatchIn(norm) -> hoje.minusDays(1)
             else -> hoje
         }
-        var palavras = texto.removeRange(num.range).trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        var palavras = semData.removeRange(num.range).trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         palavras = palavras.filterNot { simples(it) in setOf("hoje", "ontem", "anteontem") }
         while (palavras.isNotEmpty() && simples(palavras.first()) in SOLTAS) palavras = palavras.drop(1)
         while (palavras.isNotEmpty() && simples(palavras.last()) in SOLTAS) palavras = palavras.dropLast(1)
         val nomes = categorias[tipo].orEmpty()
         if (nomes.isEmpty()) return null
         val descricao = palavras.joinToString(" ").replaceFirstChar { it.uppercase() }.ifBlank { if (tipo == TipoLanc.RECEITA) "Receita" else "Despesa" }
-        val fichas = norm.split(Regex("[^a-z0-9]+")).toSet()
+        // Sem o valor: "59,99" não pode virar o app 99.
+        val fichas = simples(semData.removeRange(num.range)).split(Regex("[^a-z0-9]+")).toSet()
         val categoria = anteriores[tipo to simples(descricao)]?.takeIf { it in nomes }
-            ?: nomes.firstOrNull { simples(it) in norm.split(" ") }
+            ?: nomes.firstOrNull { simples(it) in fichas }
             ?: PALAVRAS.firstOrNull { (c, p) -> c in nomes && p.any { it in fichas } }?.first
             ?: nomes.firstOrNull { it.startsWith("Outros") } ?: nomes.first()
         return Rapido(tipo, descricao, valor, data, categoria)
     }
+
+    /** Data dita na frase; null se não existe ou ainda não chegou. */
+    private fun dataDita(m: MatchResult, hoje: LocalDate): LocalDate? {
+        val (dia, mes, ano, soDia) = m.destructured
+        val r = runCatching {
+            if (soDia.isNotEmpty()) hoje.withDayOfMonth(soDia.toInt())
+            else if (ano.isNotEmpty()) LocalDate.of(ano.toInt().let { if (it < 100) 2000 + it else it }, mes.toInt(), dia.toInt())
+            else LocalDate.of(hoje.year, mes.toInt(), dia.toInt()).let { if (it.isAfter(hoje.plusMonths(6))) it.minusYears(1) else it }
+        }.getOrNull()
+        return r?.takeIf { !it.isAfter(hoje) }
+    }
 }
+
+/** Corta sem partir um emoji ao meio. */
+fun String.cortar(n: Int): String = take(n).let { if (it.length == n && it.last().isHighSurrogate()) it.dropLast(1) else it }

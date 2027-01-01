@@ -57,6 +57,7 @@ import br.pascoalltech.financecontrol.domain.Money
 import br.pascoalltech.financecontrol.domain.PlanoDividas
 import br.pascoalltech.financecontrol.domain.TipoLanc
 import br.pascoalltech.financecontrol.domain.Veredito
+import br.pascoalltech.financecontrol.domain.cortar
 import br.pascoalltech.financecontrol.ui.Fin
 import br.pascoalltech.financecontrol.ui.MainViewModel
 import br.pascoalltech.financecontrol.ui.Snapshot
@@ -157,7 +158,7 @@ fun RaioXScreen(snap: Snapshot, vm: MainViewModel, onVoltar: () -> Unit) {
         Nota("O método divide a renda em 50% para o essencial, 30% para o estilo de vida e 20% para o futuro. É uma referência, não uma regra.")
         if (r.renda <= 0) Vazio("Falta a renda", "Lance uma receita do mês para ver a divisão.")
         else {
-            Secao("Renda do mês: ${Money.format(r.renda)}") {
+            Secao("Renda considerada: ${Money.format(r.renda)}") {
                 Parte("Essenciais", r.essenciais, r.metaEssenciais, r.renda, fin.azul, true)
                 Parte("Estilo de vida", r.estilo, r.metaEstilo, r.renda, fin.roxo, true)
                 Parte("Futuro (aportes do mês)", r.futuro, r.metaFuturo, r.renda, fin.verde, false)
@@ -178,7 +179,7 @@ fun RaioXScreen(snap: Snapshot, vm: MainViewModel, onVoltar: () -> Unit) {
                     FilterChip(on, { vm.config { it.copy(essenciais = if (on) it.essenciaisAtuais - c.nome else it.essenciaisAtuais + c.nome) } }, { Text(c.nome) })
                 }
             }
-            Nota("As marcadas entram nos 50%. As outras, nos 30%. Inclui contas ainda não pagas.")
+            Nota("As marcadas entram nos 50%. As outras, nos 30%. Inclui contas ainda não pagas. A renda usa a média dos últimos meses quando a deste mês ainda é menor.")
         }
     }
 }
@@ -283,7 +284,7 @@ fun DividasScreen(snap: Snapshot, vm: MainViewModel, onVoltar: () -> Unit) {
             Secao("Valor extra por mês", acao = { TextButton(onClick = { extraDlg = true }) { Text("Alterar") } }) {
                 LinhaValor("Além das parcelas", Money.format(snap.cfg.extraDividas), destaque = true)
             }
-            if (av == null || bn == null) Secao("Assim a dívida não acaba") { Text("As parcelas não cobrem os juros, e a dívida continua crescendo. Aumente o valor extra ou renegocie os juros.", color = fin.vermelho) }
+            if (av == null || bn == null) Secao("Assim a dívida não acaba") { Text("Com estas parcelas, ela cresce ou leva mais de 50 anos. Aumente o valor extra ou renegocie.", color = fin.vermelho) }
             else {
                 Plano("Avalanche", "Ataca primeiro os juros mais altos. Costuma pagar menos juros.", av, fin.azul)
                 Plano("Bola de neve", "Quita primeiro a menor dívida. Ajuda a manter o ânimo.", bn, fin.roxo)
@@ -334,7 +335,7 @@ private fun DialogoDivida(d: Divida?, onFechar: () -> Unit, onSalvar: (Divida) -
         onDismissRequest = onFechar, title = { Text(if (d == null) "Nova dívida" else "Editar dívida") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CampoTexto("Nome (ex.: cartão)", nome, { nome = it.take(40) })
+                CampoTexto("Nome (ex.: cartão)", nome, { nome = it.cortar(40) })
                 CampoValor("Quanto falta pagar", saldo, { saldo = it })
                 CampoNumero("Juros ao mês", juros, { juros = it }, sufixo = "%")
                 CampoValor("Parcela ou mínimo por mês", parcela, { parcela = it })

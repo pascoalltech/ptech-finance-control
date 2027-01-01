@@ -197,22 +197,23 @@ class Fin(val s: Snapshot, val hoje: LocalDate = LocalDate.now()) {
     fun contas(tipo: TipoLanc, dias: Long = 30): List<Lancamento> =
         s.lancs.filter { !it.realizado && it.tipo == tipo && !it.dia.isAfter(hoje.plusDays(dias)) }.sortedBy { it.data }
 
-    /** Despesas que se repetem, uma por descrição, com o custo mensal. */
+    /** Despesas que se repetem, uma por série (ou por descrição, se lançadas à mão), com o custo mensal. */
     fun fixas(): List<Pair<Lancamento, Long>> =
         s.lancs.filter {
             it.tipo == TipoLanc.DESPESA && it.totalParcelas == 0 && (it.recorrencia != Recorrencia.UNICA || it.categoria == "Assinaturas") &&
                 it.dia.isAfter(hoje.minusDays(45)) && !it.dia.isAfter(hoje.plusDays(45))
-        }.groupBy { it.descricao.trim().lowercase() }.map { (_, l) ->
+        }.groupBy { it.grupo ?: it.descricao.trim().lowercase() }.map { (_, l) ->
             val u = l.minBy { kotlin.math.abs(it.data - hoje.toEpochDay()) }
             u to if (u.recorrencia == Recorrencia.SEMANAL) u.valor * 52 / 12 else u.valor
         }.sortedByDescending { it.second }
 
     private val mesesFechados: List<YearMonth> by lazy { (1..3).map { mesAtual.minusMonths(it.toLong()) }.filter { m -> doMes(m).any { it.realizado } } }
 
-    /** Renda do mês com o que falta receber; sem isso, a média dos últimos meses. */
+    /** O maior entre a renda lançada no mês (recebida ou não) e a média dos últimos meses: no começo do mês ela ainda está incompleta. */
     fun renda(): Long {
         val mes = doMes(mesAtual).filter { it.tipo == TipoLanc.RECEITA }.sumOf { it.valor }
-        return if (mes > 0) mes else if (mesesFechados.isEmpty()) 0 else mesesFechados.sumOf { resumo(it).receitas } / mesesFechados.size
+        val media = if (mesesFechados.isEmpty()) 0 else mesesFechados.sumOf { resumo(it).receitas } / mesesFechados.size
+        return maxOf(mes, media)
     }
 
     fun raioX(): RaioX {

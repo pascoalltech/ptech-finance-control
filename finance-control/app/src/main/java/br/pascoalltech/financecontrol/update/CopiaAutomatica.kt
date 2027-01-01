@@ -25,12 +25,18 @@ class CopiaAutomatica(private val pasta: File) {
         return destino
     }
 
+    fun apagarTodas() {
+        pasta.deleteRecursively()
+    }
+
     fun ler(f: File): BackupData = BackupJson.importar(f.readText())
 
     /** O backup não leva PIN nem biometria; o restante precisa ser igual. */
     private fun semSegredos(b: BackupData) = b.copy(config = (b.config ?: Config()).copy(pinHash = "", pinSalt = "", biometria = false, boasVindas = true))
 
     companion object {
+        fun pastaDe(ctx: android.content.Context) = File(ctx.filesDir, "copias")
+
         private const val PREFIXO = "antes-de-atualizar-"
         private const val MANTER = 5
 
