@@ -34,7 +34,7 @@ class TelasTest {
     fun telas() {
         val ctx = ApplicationProvider.getApplicationContext<FinanceApp>()
         val erros = StringBuilder()
-        for (rota in listOf("inicio", "gastos", "invest", "metas", "relatorios", "config", "calc", "lanc")) {
+        for (rota in listOf("inicio", "gastos", "invest", "metas", "relatorios", "config", "atualizacoes", "calc", "lanc")) {
             try {
                 val intent = Intent(ctx, MainActivity::class.java).putExtra("demo", true).putExtra("rota", rota)
                 ActivityScenario.launch<MainActivity>(intent).use { sc ->

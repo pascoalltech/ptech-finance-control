@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -55,6 +56,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import br.pascoalltech.financecontrol.domain.TipoLanc
 import br.pascoalltech.financecontrol.ui.MainViewModel
+import br.pascoalltech.financecontrol.ui.screens.AtualizacoesScreen
 import br.pascoalltech.financecontrol.ui.screens.Calculadora
 import br.pascoalltech.financecontrol.ui.screens.ConfigScreen
 import br.pascoalltech.financecontrol.ui.screens.GastosScreen
@@ -67,6 +69,7 @@ import br.pascoalltech.financecontrol.ui.screens.LockScreen
 import br.pascoalltech.financecontrol.ui.screens.MetasScreen
 import br.pascoalltech.financecontrol.ui.screens.RelatoriosScreen
 import br.pascoalltech.financecontrol.ui.theme.FinanceTheme
+import br.pascoalltech.financecontrol.update.AtualizacaoViewModel
 
 private data class Aba(val rota: String, val nome: String, val icone: ImageVector)
 
@@ -156,6 +159,7 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun App(vm: MainViewModel, rotaInicial: String?) {
     val nav = rememberNavController()
+    val at: AtualizacaoViewModel = viewModel()
     val snap by vm.snapshot.collectAsState()
     val mes by vm.mes.collectAsState()
     val snackbar = remember { SnackbarHostState() }
@@ -165,6 +169,7 @@ private fun App(vm: MainViewModel, rotaInicial: String?) {
         if (Build.VERSION.SDK_INT >= 33) pedirPermissao.launch(Manifest.permission.POST_NOTIFICATIONS)
         if (rotaInicial != null && rotaInicial != "inicio") nav.navigate(rotaInicial)
     }
+    LaunchedEffect(Unit) { at.procurarDoDia { vm.aviso("Versão ${it.nome} disponível em Configurações › Atualizações") } }
     LaunchedEffect(Unit) { vm.mensagens.collect { snackbar.showSnackbar(it) } }
     val atual = nav.currentBackStackEntryAsState().value?.destination?.route
     val principal = ABAS.any { it.rota == atual }
@@ -210,7 +215,8 @@ private fun App(vm: MainViewModel, rotaInicial: String?) {
                 composable("invest") { InvestScreen(snap, onNovo = { nav.navigate("invest_form/0") }, onAbrir = { nav.navigate("invest/$it") }, onCalc = { nav.navigate("calc") }) }
                 composable("metas") { MetasScreen(snap, vm) }
                 composable("relatorios") { RelatoriosScreen(snap, vm) }
-                composable("config") { ConfigScreen(snap, vm) { nav.popBackStack() } }
+                composable("config") { ConfigScreen(snap, vm, onAtualizacoes = { nav.navigate("atualizacoes") }) { nav.popBackStack() } }
+                composable("atualizacoes") { AtualizacoesScreen(vm, at) { nav.popBackStack() } }
                 composable("calc") { Calculadora { nav.popBackStack() } }
                 composable("lanc") { LancamentoForm(snap, vm, 0, TipoLanc.DESPESA) { nav.popBackStack() } }
                 composable(

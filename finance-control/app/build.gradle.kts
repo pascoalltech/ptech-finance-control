@@ -5,6 +5,13 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Repositório de onde o app baixa as novas versões (no GitHub Actions, o próprio repositório).
+val repoDoApp = providers.environmentVariable("GITHUB_REPOSITORY").getOrElse("pascoalltech/ptech-finance-control")
+
+// Chave de assinatura fixa. Vem dos segredos do GitHub; nunca fica no código.
+val arquivoDaChave = providers.environmentVariable("FC_KEYSTORE").orNull
+val senhaDaChave = providers.environmentVariable("FC_KEYSTORE_SENHA").orNull
+
 android {
     namespace = "br.pascoalltech.financecontrol"
     compileSdk = 35
@@ -13,8 +20,18 @@ android {
         applicationId = "br.pascoalltech.financecontrol"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+        buildConfigField("String", "URL_VERSAO", "\"https://github.com/$repoDoApp/releases/latest/download/versao.json\"")
+    }
+
+    signingConfigs {
+        if (arquivoDaChave != null) create("fixa") {
+            storeFile = file(arquivoDaChave)
+            storePassword = senhaDaChave
+            keyAlias = "finance-control"
+            keyPassword = senhaDaChave
+        }
     }
 
     buildTypes {
@@ -22,8 +39,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Assinado com a chave de depuração para poder instalar direto no celular.
-            signingConfig = signingConfigs.getByName("debug")
+            // Sem a chave fixa, sai assinado para teste e não serve para publicar.
+            signingConfig = signingConfigs.findByName("fixa") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -35,6 +52,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
@@ -49,6 +67,8 @@ android {
 }
 
 ksp {
+    // Histórico do banco: toda mudança de tabela exige nova versão e migração.
+    arg("room.schemaLocation", "$projectDir/schemas")
     arg("room.generateKotlin", "true")
 }
 

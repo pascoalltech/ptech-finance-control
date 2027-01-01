@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import br.pascoalltech.financecontrol.BuildConfig
 import br.pascoalltech.financecontrol.data.BackupJson
 import br.pascoalltech.financecontrol.domain.Money
 import br.pascoalltech.financecontrol.ui.MainViewModel
@@ -60,7 +61,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 @Composable
-fun ConfigScreen(snap: Snapshot, vm: MainViewModel, onVoltar: () -> Unit) {
+fun ConfigScreen(snap: Snapshot, vm: MainViewModel, onAtualizacoes: () -> Unit, onVoltar: () -> Unit) {
     val fin = LocalFin.current
     val ctx = LocalContext.current
     val escopo = rememberCoroutineScope()
@@ -135,6 +136,9 @@ fun ConfigScreen(snap: Snapshot, vm: MainViewModel, onVoltar: () -> Unit) {
                 Alternar("Resumo diário", c.notifDiario) { b -> vm.config { it.copy(notifDiario = b) } }
                 Alternar("Resumo semanal (domingo)", c.notifSemanal) { b -> vm.config { it.copy(notifSemanal = b) } }
             }
+            Secao("Atualizações", acao = { TextButton(onClick = onAtualizacoes) { Text("Abrir") } }) {
+                LinhaValor("Versão instalada", BuildConfig.VERSION_NAME)
+            }
             Secao("Backup e dados") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { exportar.launch("ptech-finance-backup-${LocalDate.now()}.json") }, Modifier.weight(1f)) { Text("Fazer backup") }
@@ -150,7 +154,7 @@ fun ConfigScreen(snap: Snapshot, vm: MainViewModel, onVoltar: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { apagarTudo = true }) { Text("Excluir todos os dados", color = fin.vermelho) }
             }
-            Text("Ptech Finance Control 1.0 · funciona offline", style = MaterialTheme.typography.labelMedium, color = fin.texto2, modifier = Modifier.fillMaxWidth())
+            Text("Ptech Finance Control ${BuildConfig.VERSION_NAME} · funciona offline", style = MaterialTheme.typography.labelMedium, color = fin.texto2, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(30.dp))
         }
     }
